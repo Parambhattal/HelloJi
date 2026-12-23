@@ -8,7 +8,7 @@ export function turnCredentials(now = Date.now()) {
   const credential = createHmac("sha1", env.TURN_SHARED_SECRET).update(username).digest("base64");
   return {
     expiresAt: expiresAt * 1000,
-    iceServers: [...(env.STUN_URLS.length && env.ICE_TRANSPORT_POLICY === "all" ? [{ urls: env.STUN_URLS }] : []), { urls: env.TURN_URLS, username, credential }],
+    iceServers: [...(env.STUN_URLS.length && env.ICE_TRANSPORT_POLICY === "all" ? [{ urls: env.STUN_URLS }] : []), ...(env.TURN_URLS.length ? [{ urls: env.TURN_URLS, username, credential }] : [])],
   };
 }
 

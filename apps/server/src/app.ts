@@ -9,6 +9,7 @@ import { errorHandler, ok, timing } from "./middleware";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { publicApi } from "./routes/public";
+import { mountSpa } from "./spa";
 import { db } from "./services/db";
 import { redis, redisReady } from "./services/redis.service";
 import { AppError } from "./utils/errors";
@@ -38,6 +39,7 @@ export function createApp() {
   app.use("/api/v1/auth", auth);
   app.use("/api/v1/admin", admin);
   app.use("/api/v1", publicApi);
+  mountSpa(app);
   app.use((_req, _res, next) => next(new AppError("NOT_FOUND", "Nothing here.", 404)));
   app.use(errorHandler);
   return app;

@@ -13,7 +13,7 @@ const PERMISSIONS = "camera=(self), microphone=(self), fullscreen=(self), pictur
 // wasm-unsafe-eval lets background blur's WebAssembly run; it doesn't allow JavaScript eval.
 function spaHeaders(req: Request, res: Response) {
   const host = String(req.headers.host ?? "").replace(/[^\w.:-]/g, "");
-  res.setHeader("Content-Security-Policy", `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' ws://${host} wss://${host}; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
+  res.setHeader("Content-Security-Policy", `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' ws://${host} wss://${host}; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
   res.setHeader("Permissions-Policy", PERMISSIONS);
   res.setHeader("X-Frame-Options", "DENY");
   if (req.path.startsWith("/assets/") || req.path.startsWith("/admin/assets/")) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");

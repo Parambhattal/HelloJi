@@ -1,0 +1,94 @@
+# Local stack:  docker compose up --build   then open http://localhost:5173
+# Monitoring:   docker compose --profile monitoring up --build
+# Production:   see docs/DEPLOYMENT.md, which adds docker-compose.prod.yml
+name: helloji
+
+x-server-env: &server-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-helloji}:${POSTGRES_PASSWORD:-helloji}@postgres:5432/${POSTGRES_DB:-helloji}
+  REDIS_URL: redis://redis:6379
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-helloji}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-helloji}
+      POSTGRES_DB: ${POSTGRES_DB:-helloji}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"], interval: 3s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    # noeviction: dropping keys under memory pressure would corrupt live matches and job queues.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redis:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:4.6-debian
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TURN_SHARED_SECRET: ${TURN_SHARED_SECRET:-dev-only-turn-not-for-production-use}
+      TURN_REALM: ${TURN_REALM:-helloji}
+      TURN_METRICS: "true"
+    volumes:
+      - ./infrastructure/coturn/entrypoint.sh:/entrypoint.sh:ro
+      - ./infrastructure/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # Calls are relay-only and both people use this relay, so its relay ports don't need publishing.
+    ports: ["${TURN_PORT:-3478}:3478/udp", "${TURN_PORT:-3478}:3478/tcp"]
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., dockerfile: apps/server/Dockerfile, target: migrate }
+    environment: *server-env
+    depends_on: { postgres: { condition: service_healthy } }
+
+  server:
+    build: { context: ., dockerfile: apps/server/Dockerfile, target: runtime }
+    env_file: [{ path: .env, required: false }]
+    environment:
+      <<: *server-env
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 5000
+      METRICS_PORT: 9100
+      TRUST_PROXY_HOPS: 1
+      APP_URL: ${APP_URL:-http://localhost:5173}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      TURN_URLS: ${TURN_URLS:-turn:localhost:3478?transport=udp,turn:localhost:3478?transport=tcp}
+      TURN_METRICS_URL: http://coturn:9641/metrics
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      coturn: { condition: service_started }
+    init: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: infrastructure/nginx/Dockerfile }
+    ports: ["${WEB_PORT:-5173}:80"]
+    depends_on: { server: { condition: service_healthy } }
+    restart: unless-stopped
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    volumes: ["./infrastructure/prometheus:/etc/prometheus:ro", "prometheus:/prometheus"]
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:12.1.1
+    environment: { GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-admin}", GF_USERS_ALLOW_SIGN_UP: "false", GF_ANALYTICS_REPORTING_ENABLED: "false" }
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+volumes: { postgres: {}, redis: {}, prometheus: {}, grafana: {} }

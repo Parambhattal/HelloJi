@@ -1,0 +1,9 @@
+# Shown in Prometheus under Alerts. Add an Alertmanager to be paged.
+groups:
+  - name: helloji
+    rules:
+      - { alert: ServerDown, expr: "up{job=\"helloji\"} == 0", for: 1m, labels: { severity: page }, annotations: { summary: "A HelloJi server isn't answering" } }
+      - { alert: RelayDown, expr: "up{job=\"coturn\"} == 0", for: 1m, labels: { severity: page }, annotations: { summary: "The call relay is down, so video and voice can't connect" } }
+      - { alert: CallsFailing, expr: "sum(rate(helloji_matches_total{outcome=\"connect_failed\"}[10m])) / sum(rate(helloji_matches_total[10m])) > 0.1", for: 10m, labels: { severity: page }, annotations: { summary: "More than 10% of matches fail to connect" } }
+      - { alert: SlowApi, expr: "histogram_quantile(0.95, sum by (le) (rate(helloji_http_request_seconds_bucket[5m]))) > 0.5", for: 10m, labels: { severity: ticket }, annotations: { summary: "The slowest 5% of requests take over half a second" } }
+      - { alert: EventLoopLag, expr: "nodejs_eventloop_lag_p99_seconds > 0.2", for: 5m, labels: { severity: ticket }, annotations: { summary: "A server is overloaded. Add another one" } }

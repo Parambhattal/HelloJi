@@ -1,0 +1,1 @@
+{ "name": "@helloji/ui", "version": "1.0.0", "private": true, "type": "module", "exports": { ".": "./src/index.tsx", "./theme.css": "./src/theme.css" }, "scripts": { "typecheck": "tsc -p ." }, "peerDependencies": { "react": "*" } }

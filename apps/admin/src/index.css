@@ -1,0 +1,6 @@
+@import "@helloji/ui/theme.css";
+
+/* Series colours, checked for contrast and colour-blind separation on each theme's card surface. */
+:root { --s-video: #7c3aed; --s-voice: #ec4899; --s-text: #0891b2; }
+.dark { --s-video: #9061f9; --s-voice: #e0408f; --s-text: #0891b2; }
+.recharts-surface:focus { outline: none; }

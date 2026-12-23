@@ -1,0 +1,6 @@
+# Local use over plain http. Browsers allow cameras on http only for localhost.
+include snippets/http-context.conf;
+server {
+  listen 80;
+  include snippets/helloji.conf;
+}

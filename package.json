@@ -1,0 +1,48 @@
+{
+  "name": "helloji",
+  "private": true,
+  "version": "1.0.0",
+  "description": "HelloJi. One Hello. Endless Possibilities.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web,admin \"npm run dev -w @helloji/server\" \"npm run dev -w @helloji/web\" \"npm run dev -w @helloji/admin\"",
+    "build": "npm run build -w @helloji/server && npm run build -w @helloji/web && npm run build -w @helloji/admin",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests",
+    "db:generate": "npm run db:generate -w @helloji/server",
+    "db:migrate": "npm run db:migrate -w @helloji/server",
+    "db:seed": "npm run db:seed -w @helloji/server",
+    "admin:create": "npm run admin:create -w @helloji/server --",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test --trace off",
+    "test:load": "tsx tests/load/sockets.ts",
+    "audit:deps": "npm audit --omit=dev --audit-level=high"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1",
+    "socket.io-client": "^4.8.4",
+    "tailwindcss": "^4.3.5",
+    "topojson-client": "^3.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "world-atlas": "^2.0.2"
+  }
+}

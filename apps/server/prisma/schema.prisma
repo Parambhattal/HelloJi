@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Mode {
+  video
+  voice
+  text
+}
+
+enum ReportStatus {
+  pending
+  resolved
+  dismissed
+}
+
+enum AppealStatus {
+  pending
+  accepted
+  rejected
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
+  ANALYST
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  username        String    @unique
+  passwordHash    String?   @map("password_hash")
+  googleId        String?   @unique @map("google_id")
+  bio             String    @default("")
+  readReceipts    Boolean   @default(false) @map("read_receipts")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  ageVerifiedAt   DateTime? @map("age_verified_at")
+  guidelinesVersion String? @map("guidelines_version")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  preferences      UserPreferences?
+  interests        UserInterest[]
+  refreshTokens    RefreshToken[]
+  emailTokens      EmailToken[]
+  requestsSent     FriendRequest[]  @relation("from")
+  requestsReceived FriendRequest[]  @relation("to")
+  friendsA         Friendship[]     @relation("a")
+  friendsB         Friendship[]     @relation("b")
+
+  @@map("users")
+}
+
+model GuestSession {
+  id                String    @id @default(uuid()) @db.Uuid
+  displayName       String    @map("display_name")
+  networkHash       String    @map("network_hash")
+  ageVerifiedAt     DateTime? @map("age_verified_at")
+  guidelinesVersion String?   @map("guidelines_version")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  lastSeenAt        DateTime  @default(now()) @map("last_seen_at")
+  refreshTokens     RefreshToken[]
+
+  @@index([lastSeenAt])
+  @@map("guest_sessions")
+}
+
+model RefreshToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  tokenHash String        @unique @map("token_hash")
+  familyId  String        @map("family_id") @db.Uuid
+  userId    String?       @map("user_id") @db.Uuid
+  guestId   String?       @map("guest_id") @db.Uuid
+  expiresAt DateTime      @map("expires_at")
+  usedAt    DateTime?     @map("used_at")
+  revokedAt DateTime?     @map("revoked_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guest     GuestSession? @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model EmailToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  purpose   String
+  userId    String    @map("user_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("email_tokens")
+}
+
+model UserPreferences {
+  userId            String   @id @map("user_id") @db.Uuid
+  country           String?
+  showCountry       Boolean  @default(false) @map("show_country")
+  preferredCountry  String   @default("any") @map("preferred_country")
+  countryStrict     Boolean  @default(false) @map("country_strict")
+  language          String   @default("en")
+  preferredLanguage String   @default("any") @map("preferred_language")
+  languageStrict    Boolean  @default(false) @map("language_strict")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model Interest {
+  id        String         @id @default(uuid()) @db.Uuid
+  slug      String         @unique
+  label     String
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now()) @map("created_at")
+  users     UserInterest[]
+
+  @@map("interests")
+}
+
+model UserInterest {
+  userId     String   @map("user_id") @db.Uuid
+  interestId String   @map("interest_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interest   Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([userId, interestId])
+  @@map("user_interests")
+}
+
+model Match {
+  id           String             @id @db.Uuid
+  mode         Mode
+  viaRoom      Boolean            @default(false) @map("via_room")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  connectedAt  DateTime?          @map("connected_at")
+  endedAt      DateTime?          @map("ended_at")
+  endReason    String?            @map("end_reason")
+  participants MatchParticipant[]
+  reports      Report[]
+
+  @@index([createdAt])
+  @@map("matches")
+}
+
+model MatchParticipant {
+  matchId String @map("match_id") @db.Uuid
+  actorId String @map("actor_id")
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, actorId])
+  @@index([actorId])
+  @@map("match_participants")
+}
+
+model Report {
+  id                String       @id @default(uuid()) @db.Uuid
+  number            Int          @unique @default(autoincrement())
+  matchId           String?      @map("match_id") @db.Uuid
+  reporterId        String?      @map("reporter_id")
+  reportedId        String       @map("reported_id")
+  source            String       @default("user")
+  reason            String
+  details           String       @default("")
+  priority          Int          @default(0)
+  status            ReportStatus @default(pending)
+  evidence          Bytes?
+  evidenceExpiresAt DateTime?    @map("evidence_expires_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  resolvedAt        DateTime?    @map("resolved_at")
+  match             Match?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  actions           ModerationAction[]
+
+  @@unique([matchId, reporterId, source])
+  @@index([status, priority, createdAt])
+  @@index([reportedId, createdAt])
+  @@map("reports")
+}
+
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @map("blocker_id")
+  blockedId String   @map("blocked_id")
+  label     String   @default("Stranger")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
+}
+
+model Ban {
+  id        String    @id @default(uuid()) @db.Uuid
+  actorId   String    @map("actor_id")
+  reason    String
+  automatic Boolean   @default(false)
+  expiresAt DateTime? @map("expires_at")
+  liftedAt  DateTime? @map("lifted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  appeals   Appeal[]
+
+  @@index([actorId, liftedAt])
+  @@map("bans")
+}
+
+model Appeal {
+  id           String       @id @default(uuid()) @db.Uuid
+  banId        String       @map("ban_id") @db.Uuid
+  actorId      String       @map("actor_id")
+  statement    String
+  status       AppealStatus @default(pending)
+  decisionNote String?      @map("decision_note")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  decidedAt    DateTime?    @map("decided_at")
+  ban          Ban          @relation(fields: [banId], references: [id], onDelete: Cascade)
+
+  @@unique([banId, actorId])
+  @@index([status, createdAt])
+  @@map("appeals")
+}
+
+model ModerationAction {
+  id        String     @id @default(uuid()) @db.Uuid
+  reportId  String?    @map("report_id") @db.Uuid
+  actorId   String     @map("actor_id")
+  adminId   String?    @map("admin_id") @db.Uuid
+  action    String
+  note      String     @default("")
+  createdAt DateTime   @default(now()) @map("created_at")
+  report    Report?    @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  admin     AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@map("moderation_actions")
+}
+
+model FriendRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  fromId    String   @map("from_id") @db.Uuid
+  toId      String   @map("to_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  from      User     @relation("from", fields: [fromId], references: [id], onDelete: Cascade)
+  to        User     @relation("to", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId])
+  @@index([toId])
+  @@map("friend_requests")
+}
+
+/// userAId is always the smaller id, so a pair can exist only once.
+model Friendship {
+  userAId   String   @map("user_a_id") @db.Uuid
+  userBId   String   @map("user_b_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  userA     User     @relation("a", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User     @relation("b", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@id([userAId, userBId])
+  @@index([userBId])
+  @@map("friendships")
+}
+
+model PrivateRoom {
+  id              String    @id @default(uuid()) @db.Uuid
+  code            String    @unique
+  hostId          String    @map("host_id")
+  mode            Mode
+  passwordHash    String?   @map("password_hash")
+  requireApproval Boolean   @default(true) @map("require_approval")
+  expiresAt       DateTime  @map("expires_at")
+  closedAt        DateTime? @map("closed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([hostId])
+  @@index([expiresAt])
+  @@map("private_rooms")
+}
+
+model ConsentRecord {
+  id            String   @id @default(uuid()) @db.Uuid
+  actorId       String   @map("actor_id")
+  kind          String
+  policyVersion String   @map("policy_version")
+  method        String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([actorId])
+  @@map("consent_records")
+}
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         AdminRole
+  mfaSecret    Bytes?    @map("mfa_secret")
+  mfaEnabledAt DateTime? @map("mfa_enabled_at")
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  actions      ModerationAction[]
+  auditLogs    AuditLog[]
+
+  @@map("admin_users")
+}
+
+model AuditLog {
+  id        String     @id @default(uuid()) @db.Uuid
+  adminId   String?    @map("admin_id") @db.Uuid
+  action    String
+  target    String     @default("")
+  metadata  Json       @default("{}")
+  createdAt DateTime   @default(now()) @map("created_at")
+  admin     AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}

@@ -1,0 +1,6 @@
+@import "@helloji/ui/theme.css";
+
+/* Video fills its frame; your own preview is mirrored, the way people expect. */
+.mirror { transform: scaleX(-1); }
+@keyframes ring { from { transform: scale(0.35); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
+.ring { animation: ring 2.4s ease-out infinite; }

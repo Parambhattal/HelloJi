@@ -1,0 +1,1 @@
+{ "name": "@helloji/validation", "version": "1.0.0", "private": true, "type": "module", "exports": "./src/index.ts", "scripts": { "typecheck": "tsc -p ." }, "dependencies": { "@helloji/shared-config": "*", "@helloji/shared-types": "*", "zod": "^4.6.0" } }

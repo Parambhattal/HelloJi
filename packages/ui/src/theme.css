@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@source "./";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f8fafc; --card: #ffffff; --raised: #eef0f7; --line: #dcdfeb; --ink: #17142b; --soft: #575370;
+  --brand: #7c3aed; --brand-text: #6d28d9; --glow: #a855f7; --accent: #ec4899; --accent-text: #be185d;
+  --good: #15803d; --warn: #a16207; --bad: #c81e4a;
+  color-scheme: light;
+}
+.dark {
+  --bg: #09090f; --card: #15151f; --raised: #20202e; --line: #2c2b3d; --ink: #f4f2fb; --soft: #a9a5c0;
+  --brand: #7c3aed; --brand-text: #c4a1ff; --glow: #a855f7; --accent: #ec4899; --accent-text: #f9a8d0;
+  --good: #4ade80; --warn: #facc15; --bad: #fb7192;
+  color-scheme: dark;
+}
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --color-bg: var(--bg); --color-card: var(--card); --color-raised: var(--raised); --color-line: var(--line); --color-ink: var(--ink); --color-soft: var(--soft);
+  --color-brand: var(--brand); --color-brand-text: var(--brand-text); --color-glow: var(--glow); --color-accent: var(--accent); --color-accent-text: var(--accent-text);
+  --color-good: var(--good); --color-warn: var(--warn); --color-bad: var(--bad);
+  --radius-sm: 12px; --radius-md: 14px; --radius-lg: 16px; --radius-xl: 20px;
+}
+@layer base {
+  * { border-color: var(--line); }
+  html { background: var(--bg); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  body { font-family: var(--font-sans); font-size: 1rem; line-height: 1.55; min-height: 100dvh; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.025em; line-height: 1.12; font-weight: 700; }
+  p { text-wrap: pretty; }
+  button:not(:disabled), [role="button"], summary, label:has(input) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--brand) 35%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@utility pop { animation: pop 0.16s ease-out; }
+@utility skeleton {
+  border-radius: 12px; background: linear-gradient(90deg, var(--raised) 25%, var(--line) 50%, var(--raised) 75%); background-size: 200% 100%; animation: shimmer 1.6s linear infinite;
+}

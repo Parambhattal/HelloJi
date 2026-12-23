@@ -9,7 +9,6 @@ services:
     plan: free
     region: oregon
     buildCommand: npm ci --include=dev && npm run db:generate && npm run build
-    preDeployCommand: cd apps/server && npx prisma migrate deploy && node dist/seed.js
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /healthz
     envVars:
